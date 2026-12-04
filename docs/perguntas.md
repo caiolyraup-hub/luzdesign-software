@@ -1,6 +1,6 @@
 # As 8 perguntas do orçamento (versão 2, desde 13/11/2026)
 
-Definidas como dados em `src/lib/orcamento/perguntas.ts` (ids, rótulos, tipo, obrigatoriedade e validação com zod). O fluxo é uma pergunta por tela em `/orcamentos/novo` (pergunta 1) e `/orcamentos/[id]/editar?passo=N` (2 a 8, anexos no passo 9 e resumo no 10).
+Definidas como dados em `src/lib/orcamento/perguntas.ts` (ids, rótulos, tipo, obrigatoriedade e validação com zod). Desde o dia 18, `/orcamentos/novo` mostra tudo numa tela (obrigatórias à vista, opcionais em "Mais detalhes"). O fluxo de uma pergunta por tela continua em `/orcamentos/novo?completo=1`: `/orcamentos/novo` (pergunta 1) e `/orcamentos/[id]/editar?passo=N` (2 a 8, anexos no passo 9 e resumo no 10).
 
 **O que mudou em 13/11 (pedido do Seu Filipe):** saíram as perguntas de tipo de obra, ambientes e linha (técnica/decorativa); entrou o **endereço da obra** (opcional). Os ambientes agora são criados na tela **Produtos do orçamento**, que abre com "Geral" e tem sugestões rápidas.
 

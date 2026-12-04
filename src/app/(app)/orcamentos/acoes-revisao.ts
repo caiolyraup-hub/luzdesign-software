@@ -2,7 +2,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
-import { buscarProdutos, type ProdutoBusca } from "@/lib/estoque/buscar";
+import type { ProdutoBusca } from "@/lib/estoque/buscar";
 import {
   carregarItensRevisao,
   SELECT_ITENS,
@@ -91,6 +91,12 @@ async function estadoAtual(c: Contexto): Promise<RespostaRevisao> {
       ambientesExtras: c.montagem?.ambientes_extras ?? [],
     },
   };
+}
+
+/** O estado salvo, para a tela se corrigir depois de uma alteração que falhou. */
+export async function lerEstadoRevisao(orcamentoId: string): Promise<RespostaRevisao> {
+  const c = await abrirContexto(orcamentoId);
+  return eFalha(c) ? c : estadoAtual(c);
 }
 
 async function lerItem(c: Contexto, itemId: string): Promise<ItemRevisao | null> {
@@ -183,35 +189,6 @@ const precoSchema = z
 // ---------------------------------------------------------------- busca
 
 export type RespostaBusca = Falha | { ok: true; produtos: ProdutoBusca[] };
-
-/** Busca no catálogo com a sessão da vendedora (RLS). Só produtos ativos. Código exato vem primeiro. */
-export async function buscarProdutosRevisao(
-  texto: string,
-  categoria: string | null = null,
-): Promise<RespostaBusca> {
-  await obterUsuarioAtual();
-  const supabase = await criarClienteServidor();
-  try {
-    const produtos = await buscarProdutos(supabase, {
-      texto: texto.slice(0, 120),
-      categoria: categoria ? categoria.slice(0, 40) : null,
-      limite: 20,
-    });
-    // Nada achado e o texto parece a referência inteira que o arquiteto mandou: traduz para o código
-    // interno (igualdade exata; devolve só código e descrição comercial; 30 consultas por minuto).
-    if (produtos.length === 0 && candidatoReferencia(texto)) {
-      const { data } = await supabase.rpc("buscar_por_referencia", { p_texto: texto.slice(0, 60) });
-      const codigos = ((data ?? []) as { codigo: string }[]).map((x) => x.codigo).slice(0, 5);
-      const achados: ProdutoBusca[] = [];
-      for (const codigo of codigos)
-        achados.push(...(await buscarProdutos(supabase, { texto: codigo, limite: 1 })).slice(0, 1));
-      return { ok: true, produtos: achados };
-    }
-    return { ok: true, produtos };
-  } catch {
-    return falha("Não foi possível buscar agora.");
-  }
-}
 
 // ---------------------------------------------------------------- itens
 
@@ -431,9 +408,11 @@ async function inserirProdutos(
 
   const codigos = [...new Set(linhas.map((l) => l.codigo))];
   if (!codigos.every((x) => codigoSchema.safeParse(x).success)) return falha("Código inválido.");
-  const catalogo = await lerProdutos(c.supabase, codigos);
-  const itens = await carregarItensRevisao(c.supabase, c.orcamentoId);
-  let ordem = await proximaOrdem(c);
+  const [catalogo, itens] = await Promise.all([
+    lerProdutos(c.supabase, codigos),
+    carregarItensRevisao(c.supabase, c.orcamentoId),
+  ]);
+  let ordem = Math.max(-1, ...itens.map((i) => i.ordem)) + 1;
   const avisos: string[] = [];
   let adicionados = 0;
 

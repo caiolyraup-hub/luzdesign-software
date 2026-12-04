@@ -190,3 +190,7 @@ Migrations `20261113000600_perfil_dono.sql` e `20261113000700_comissoes.sql`.
 - `configuracoes_loja.documento_mostrar_descricao`: **sem uso desde 25/11/2026** (o PDF sempre mostra código e tipo; a planilha do estoque sempre mostra tudo). A coluna fica no banco com o padrão `false`.
 - `mudar_status_orcamento(..., p_data_envio date default null)`: fechar ou perder um orçamento que ainda não tem envio registrado exige a data do envio (`ENVIO_OBRIGATORIO`; mesmas regras de `marcar_enviado`). O gatilho `carimbar_status_orcamento` nunca deixa `fechado` ou `perdido` com `enviado_em` vazio (rede de segurança para caminhos do servidor).
 - `orcamentos.piloto`, `orcamento_itens.origem = 'kit'` e o filtro "Piloto" da lista vieram no dia 14 (`20261118000200_piloto.sql`, `20261119000100_kit_piloto_filtro.sql`).
+
+## Ajustes do valor vendido (dia 18)
+
+`orcamento_ajustes`: orçamento, quem, valor orçado, valor anterior, valor novo, motivo (`desconto_avista`, `desconto_negociado`, `mudou_itens`, `outro`), observação e data. Gravada por gatilho em `orcamentos`; lê quem enxerga o orçamento; ninguém escreve à mão. Funções `fechar_com_ajuste` e `corrigir_valor_fechado` (a comissão a pagar acompanha o valor; a paga é marcada para revisão).

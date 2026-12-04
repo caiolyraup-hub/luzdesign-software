@@ -7,6 +7,7 @@ import {
   type StatusOrcamento,
 } from "@/lib/dominio";
 import { hojeMaceioISO } from "@/lib/formatar";
+import { ehMotivoAjuste, valoresDiferentes, type MotivoAjuste } from "@/lib/orcamento/ajuste";
 import { obterUsuarioAtual } from "@/lib/sessao";
 import { criarClienteServidor } from "@/lib/supabase/servidor";
 
@@ -23,6 +24,9 @@ const ERROS: Record<string, string> = {
   DATA_FUTURA: "A data do envio não pode ser no futuro.",
   DATA_ANTES_DE_GERADO: "A data do envio não pode ser antes de o orçamento ser gerado.",
   ENVIO_OBRIGATORIO: "Informe a data em que o orçamento foi enviado ao cliente.",
+  MOTIVO_AJUSTE_OBRIGATORIO: "O valor é diferente do orçado: escolha o motivo.",
+  OBSERVACAO_AJUSTE_OBRIGATORIA: "Explique em poucas palavras o que mudou.",
+  MESMO_VALOR: "Esse já é o valor registrado.",
 };
 
 function erroDoBanco(mensagem: string): string {
@@ -37,7 +41,13 @@ function erroDoBanco(mensagem: string): string {
 export async function mudarStatus(
   orcamentoId: string,
   para: StatusOrcamento,
-  extra: { valorFechado?: number; motivo?: MotivoPerda; dataEnvio?: string } = {},
+  extra: {
+    valorFechado?: number;
+    motivo?: MotivoPerda;
+    dataEnvio?: string;
+    /** Obrigatório quando o valor vendido é diferente do orçado. */
+    ajuste?: { motivo: MotivoAjuste; observacao?: string };
+  } = {},
 ): Promise<RespostaStatus> {
   await obterUsuarioAtual();
   if (!STATUS_ORCAMENTO.includes(para)) return { ok: false, erro: "Status inválido." };
@@ -59,6 +69,27 @@ export async function mudarStatus(
     if (extra.dataEnvio > hojeMaceioISO()) return { ok: false, erro: ERROS.DATA_FUTURA };
   }
   const supabase = await criarClienteServidor();
+  if (para === "fechado" && extra.valorFechado !== undefined) {
+    const { data: orc } = await supabase
+      .from("orcamentos")
+      .select("valor_total")
+      .eq("id", orcamentoId)
+      .maybeSingle();
+    if (!orc) return { ok: false, erro: ERROS.ORCAMENTO_NAO_ENCONTRADO };
+    if (valoresDiferentes(extra.valorFechado, Number(orc.valor_total))) {
+      if (!ehMotivoAjuste(extra.ajuste?.motivo))
+        return { ok: false, erro: ERROS.MOTIVO_AJUSTE_OBRIGATORIO };
+      const { error } = await supabase.rpc("fechar_com_ajuste", {
+        p_orcamento: orcamentoId,
+        p_valor: extra.valorFechado,
+        p_motivo: extra.ajuste!.motivo,
+        p_obs: extra.ajuste!.observacao ?? null,
+        p_data_envio: extra.dataEnvio ?? null,
+      });
+      if (error) return { ok: false, erro: erroDoBanco(error.message) };
+      return { ok: true, status: para };
+    }
+  }
   const { error } = await supabase.rpc("mudar_status_orcamento", {
     p_orcamento: orcamentoId,
     p_para: para,
@@ -72,6 +103,27 @@ export async function mudarStatus(
 }
 
 const DATA_ISO = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Corrige o valor de uma venda já fechada, guardando quem mudou, quando e por quê. */
+export async function corrigirValorFechado(
+  orcamentoId: string,
+  valor: number,
+  motivo: MotivoAjuste,
+  observacao: string,
+): Promise<{ ok: true } | { ok: false; erro: string }> {
+  await obterUsuarioAtual();
+  if (!Number.isFinite(valor) || valor <= 0) return { ok: false, erro: ERROS.VALOR_INVALIDO };
+  if (!ehMotivoAjuste(motivo)) return { ok: false, erro: ERROS.MOTIVO_AJUSTE_OBRIGATORIO };
+  const supabase = await criarClienteServidor();
+  const { error } = await supabase.rpc("corrigir_valor_fechado", {
+    p_orcamento: orcamentoId,
+    p_valor: valor,
+    p_motivo: motivo,
+    p_obs: observacao.slice(0, 500),
+  });
+  if (error) return { ok: false, erro: erroDoBanco(error.message) };
+  return { ok: true };
+}
 
 /**
  * "Marquei como enviado", com a data do envio (padrão: hoje; aceita dias anteriores, não futuro

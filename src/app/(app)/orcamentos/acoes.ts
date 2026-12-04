@@ -14,7 +14,9 @@ import {
   VERSAO_RESPOSTAS,
   normalizarWhatsapp,
   perguntaDoPasso,
+  perguntasPreenchidas,
   schemaClienteNome,
+  validarFormularioRapido,
   validarPergunta,
   type ErrosCampos,
   type Respostas,
@@ -301,6 +303,31 @@ async function sincronizarCliente(
     return { id: novo.id, nome: novo.nome };
   }
   return undefined;
+}
+
+// ---------------------------------------------------------------- formulário de uma tela
+
+/**
+ * Cria o orçamento com tudo de uma vez. Valida antes de criar; usa as mesmas gravações do fluxo
+ * pergunta a pergunta (cliente pelo WhatsApp, arquiteto, endereço). Se uma gravação falhar depois
+ * de criado, devolve o id para a tela continuar no mesmo rascunho.
+ */
+export async function criarOrcamentoRapido(
+  respostas: Record<string, unknown>,
+): Promise<{ ok: true; id: string } | (Falha & { id?: string })> {
+  await obterUsuarioAtual();
+  const valido = validarFormularioRapido(respostas);
+  if (!valido.ok)
+    return falha(Object.values(valido.erros)[0] ?? "Confira os campos.", valido.erros);
+
+  const criado = await criarRascunho(String(respostas.cliente_nome));
+  if (!criado.ok) return criado;
+  for (const p of perguntasPreenchidas(respostas)) {
+    const entrada = Object.fromEntries(p.campos.map((c) => [c, respostas[c]]));
+    const r = await salvarResposta(criado.id, p.numero, entrada, "avancar");
+    if (!r.ok) return { ...r, id: criado.id };
+  }
+  return { ok: true, id: criado.id };
 }
 
 // ---------------------------------------------------------------- cliente pelo WhatsApp

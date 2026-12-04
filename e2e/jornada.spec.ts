@@ -118,7 +118,7 @@ test("vendedora: do formulário ao fechamento, passando por produtos, IA, PDF, e
   await entrar(page, process.env.SEED_EMAIL_ALINE!);
 
   // ---- Formulário (8 perguntas): cliente novo e arquiteto do cadastro.
-  await page.goto("/orcamentos/novo");
+  await page.goto("/orcamentos/novo?completo=1");
   await avancar(page, /WhatsApp do cliente/i, () =>
     page.getByRole("textbox", { name: /nome do cliente/i }).fill(NOME),
   );
@@ -194,6 +194,7 @@ test("vendedora: do formulário ao fechamento, passando por produtos, IA, PDF, e
 
   // ---- Gerar: PDF e XLSX com o nome do arquiteto, sem fabricante nem referência.
   await page.getByRole("button", { name: "Gerar orçamento" }).click();
+  await page.getByRole("button", { name: "Conferi, gerar" }).click();
   await expect(page).toHaveURL(new RegExp(`/orcamentos/${orcamentoId}$`), { timeout: 90_000 });
   await expect(page.getByRole("heading", { name: "Orçamento (versão 1)" })).toBeVisible();
   numero = (await admin.from("orcamentos").select("numero").eq("id", orcamentoId).single()).data!

@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { AvisoFiltro } from "@/components/numeros/AvisoFiltro";
 import { PainelGerencia } from "@/components/numeros/PainelGerencia";
 import { SeletorPeriodo } from "@/components/numeros/SeletorPeriodo";
+import { VendasAjustadas } from "@/components/numeros/VendasAjustadas";
 import { BuscaFiltros } from "@/components/orcamento/BuscaFiltros";
 import { ExportarPlanilha } from "@/components/orcamento/ExportarPlanilha";
 import { FiltrosStatus } from "@/components/orcamento/FiltrosStatus";
@@ -157,6 +158,12 @@ async function Equipe({ searchParams }: Pick<PageProps<"/gerencia">, "searchPara
           Não foi possível carregar os números agora. Tente de novo.
         </p>
       )}
+
+      <VendasAjustadas
+        supabase={supabase}
+        periodo={periodo}
+        vendedora={filtros.vendedora ?? null}
+      />
 
       <div id="lista" className="scroll-mt-4 space-y-4">
         <h2 className="text-xl font-semibold">Orçamentos</h2>

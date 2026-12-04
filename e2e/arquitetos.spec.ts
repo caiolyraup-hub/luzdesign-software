@@ -56,7 +56,7 @@ test("Aline cadastra um arquiteto com foto pelo formulário e o escolhe no orça
 }) => {
   await entrar(page, process.env.SEED_EMAIL_ALINE!);
 
-  await page.goto("/orcamentos/novo");
+  await page.goto("/orcamentos/novo?completo=1");
   await page.getByRole("textbox", { name: /nome do cliente/i }).fill(CLIENTE);
   await page.getByRole("button", { name: "Próxima" }).click();
   await expect(page).toHaveURL(/editar\?passo=2$/);

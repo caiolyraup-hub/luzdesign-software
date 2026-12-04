@@ -1,3 +1,4 @@
+import { tipoParaCliente } from "../catalogo/tipo-cliente";
 import { adicionarDiasISO, hojeMaceioISO, isoParaBR } from "../formatar";
 import { agruparPorAmbiente, type ItemRevisao } from "../orcamento/itens";
 import { subtotalCentavos, totaisDoOrcamento, type TotaisOrcamento } from "../orcamento/totais";
@@ -28,6 +29,8 @@ export interface ItemPdf {
   /** Só a planilha do estoque mostra; o PDF do cliente nunca. */
   descricao: string;
   categoria: string | null;
+  /** O que o cliente lê no PDF: tipo em poucas palavras, sem número nem referência. Nulo no avulso. */
+  tipoCliente: string | null;
   precoCentavos: number;
   totalCentavos: number;
 }
@@ -113,6 +116,7 @@ export function montarDadosPdf(e: EntradaDadosPdf): DadosPdf {
       codigoExibicao: i.avulso ? textoAvulsoCurto(i.descricao) : (i.codigo ?? ""),
       descricao: i.descricao,
       categoria: i.avulso ? null : (i.categoria ?? null),
+      tipoCliente: i.avulso ? null : tipoParaCliente(i.descricao, i.categoria),
       precoCentavos: Math.round(i.preco * 100),
       totalCentavos: subtotalCentavos(i.preco, i.quantidade),
     }));

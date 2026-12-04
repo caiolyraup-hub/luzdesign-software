@@ -116,6 +116,7 @@ async function gerarOrcamento(
   await expect(page.getByRole("heading", { name: "Para hoje" })).toBeVisible();
   await page.goto(`/orcamentos/${id}/revisao`);
   await page.getByRole("button", { name: "Gerar orçamento" }).click();
+  await page.getByRole("button", { name: "Conferi, gerar" }).click();
   await expect(page).toHaveURL(new RegExp(`/orcamentos/${id}$`), { timeout: 90_000 });
   await expect(page.getByRole("heading", { name: "Orçamento (versão 1)" })).toBeVisible();
 

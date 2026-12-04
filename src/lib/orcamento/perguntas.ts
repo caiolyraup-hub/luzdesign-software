@@ -441,3 +441,22 @@ export function respostasLegadas(r: Respostas): { rotulo: string; valor: string 
   if (r.linha) linhas.push({ rotulo: "Linha", valor: rotuloDe(OPCOES_LINHA, r.linha) });
   return linhas;
 }
+
+/** Formulário de uma tela só: valida todas as perguntas de uma vez, com os erros por campo. */
+export function validarFormularioRapido(
+  respostas: Record<string, unknown>,
+): { ok: true } | { ok: false; erros: ErrosCampos } {
+  const erros: ErrosCampos = {};
+  for (const p of PERGUNTAS) {
+    const r = validarPergunta(p, respostas);
+    if (!r.ok) Object.assign(erros, r.erros);
+  }
+  return Object.keys(erros).length === 0 ? { ok: true } : { ok: false, erros };
+}
+
+/** Perguntas que o formulário rápido precisa gravar: as obrigatórias e as opcionais preenchidas. */
+export function perguntasPreenchidas(respostas: Record<string, unknown>): Pergunta[] {
+  return PERGUNTAS.filter(
+    (p) => p.obrigatoria || p.campos.some((c) => String(respostas[c] ?? "").trim().length > 0),
+  );
+}

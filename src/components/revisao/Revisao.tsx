@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { gerarOrcamentoCompleto } from "@/app/(app)/orcamentos/acoes-pdf";
 import {
   adicionarAmbiente,
@@ -16,6 +16,7 @@ import {
   atualizarPrecos,
   duplicarAmbiente,
   editarDescricao,
+  lerEstadoRevisao,
   mudarAmbiente,
   removerItem,
   restaurarItem,
@@ -28,9 +29,12 @@ import {
 } from "@/app/(app)/orcamentos/acoes-revisao";
 import type { ProdutoBusca } from "@/lib/estoque/buscar";
 import { sugerirNomeDuplicado } from "@/lib/orcamento/atalhos";
+import { retratoDosItens } from "@/lib/orcamento/conferencia";
+import { criarFila, type Fila } from "@/lib/orcamento/fila";
 import { agruparPorAmbiente, itensComPrecoMudado, nomeAmbienteValido } from "@/lib/orcamento/itens";
 import { moedaCentavos, motivosBloqueioGerar, totaisDoOrcamento } from "@/lib/orcamento/totais";
 import { BuscaProduto } from "./BuscaProduto";
+import { Conferencia } from "./Conferencia";
 import { ColarLista } from "./ColarLista";
 import { KitFita } from "./KitFita";
 import { IndicacaoIA, type HistoricoIndicacao } from "./IndicacaoIA";
@@ -94,11 +98,17 @@ export function Revisao(p: Props) {
   const [desfazer, setDesfazer] = useState<ItemSalvo | null>(null);
   const [gerando, setGerando] = useState(false);
   const [erroGerar, setErroGerar] = useState<string | null>(null);
+  const [conferindo, setConferindo] = useState(false);
+  const [opcoesEm, setOpcoesEm] = useState<string | null>(null);
 
   // Alterações vão uma de cada vez ao servidor, na ordem; só se aplica o estado do servidor quando
   // não há mais nada pendente (evita a tela "pular" quando a vendedora toca no + várias vezes).
-  const fila = useRef<Promise<unknown>>(Promise.resolve());
-  const pendentes = useRef(0);
+  const filaRef = useRef<Fila | null>(null);
+  const obterFila = () => (filaRef.current ??= criarFila());
+  const falhas = useRef(0);
+  /** Último estado que o servidor confirmou. */
+  const confirmado = useRef(p.estadoInicial);
+  const provisorios = useRef(0);
   const timerDesfazer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   function aplicar(e: EstadoRevisao) {
@@ -106,29 +116,45 @@ export function Revisao(p: Props) {
     setExtras(e.ambientesExtras);
   }
 
+  // Fechar a aba com algo ainda não salvo pede confirmação.
+  useEffect(() => {
+    if (!salvando) return;
+    const avisarSaida = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", avisarSaida);
+    return () => window.removeEventListener("beforeunload", avisarSaida);
+  }, [salvando]);
+
+  /** A tela mudou antes da resposta: volta ao que está salvo (sem internet, ao último confirmado). */
+  async function voltarAoSalvo() {
+    const salvo = await lerEstadoRevisao(p.orcamentoId).catch(() => null);
+    if (salvo?.ok) confirmado.current = salvo.estado;
+    aplicar(confirmado.current);
+  }
+
   async function enviar<R extends Resposta>(
     acao: () => Promise<R>,
   ): Promise<Extract<R, { ok: true }> | null> {
-    pendentes.current++;
+    const fila = obterFila();
     setSalvando(true);
-    setErro(null);
-    const execucao = fila.current.then(acao);
-    fila.current = execucao.catch(() => undefined);
-    let r: Resposta;
-    try {
-      r = await execucao;
-    } catch {
-      r = { ok: false, erro: "Perdi a conexão com o servidor. Tente de novo." };
-    }
-    pendentes.current--;
-    const ultimo = pendentes.current === 0;
+    // A mensagem de uma falha anterior só some quando a vendedora toca em "Entendi".
+    const execucao = fila.enfileirar(async (): Promise<Resposta> => {
+      let r: Resposta;
+      try {
+        r = await acao();
+      } catch {
+        r = { ok: false, erro: "Perdi a conexão com o servidor. Tente de novo." };
+      }
+      if (!r.ok) {
+        falhas.current++;
+        setErro(`Uma alteração NÃO foi salva: ${r.erro}`);
+        await voltarAoSalvo();
+      } else confirmado.current = r.estado;
+      return r;
+    });
+    const r = await execucao;
+    const ultimo = fila.pendentes() === 0;
     if (ultimo) setSalvando(false);
-    if (!r.ok) {
-      setErro(r.erro);
-      // A tela pode ter mudado de forma otimista: o servidor é a verdade.
-      if (ultimo) router.refresh();
-      return null;
-    }
+    if (!r.ok) return null;
     if (ultimo) aplicar(r.estado);
     return r as Extract<R, { ok: true }>;
   }
@@ -156,6 +182,7 @@ export function Revisao(p: Props) {
   }
 
   async function remover(itemId: string) {
+    setItens((atual) => atual.filter((i) => i.id !== itemId));
     const r = await enviar(() => removerItem(p.orcamentoId, itemId));
     if (r && "desfazer" in r) {
       setDesfazer(r.desfazer);
@@ -172,16 +199,50 @@ export function Revisao(p: Props) {
     void enviar(() => restaurarItem(p.orcamentoId, salvo));
   }
 
+  /** Mostra o item na hora; o servidor confirma (ou desfaz) logo depois. */
+  function mostrarNaHora(ambiente: string, produto: ProdutoBusca) {
+    const id = `provisorio-${++provisorios.current}`;
+    setItens((atual) => {
+      const igual = atual.find(
+        (i) => i.codigo === produto.codigo && i.ambiente.toLowerCase() === ambiente.toLowerCase(),
+      );
+      if (igual)
+        return atual.map((i) => (i === igual ? { ...i, quantidade: i.quantidade + 1 } : i));
+      return [
+        ...atual,
+        {
+          id,
+          codigo: produto.codigo,
+          descricao: produto.descricao,
+          preco: produto.preco_unitario,
+          quantidade: 1,
+          ambiente,
+          avulso: false,
+          justificativa: null,
+          ordem: Math.max(-1, ...atual.map((i) => i.ordem)) + 1,
+          marca: null,
+          categoria: produto.categoria,
+          unidade: produto.unidade,
+          produtoAtivo: true,
+          precoCatalogo: produto.preco_unitario,
+        },
+      ];
+    });
+  }
+
   function escolheuProduto(produto: ProdutoBusca) {
     const modo = busca;
     if (!modo) return;
     if (modo.tipo === "trocar") {
       setBusca(null);
       void enviar(() => trocarProduto(p.orcamentoId, modo.itemId, produto.codigo));
-    } else {
-      // A busca continua aberta para adicionar vários produtos seguidos.
-      void enviar(() => adicionarProduto(p.orcamentoId, modo.ambiente, produto.codigo, 1));
+      return;
     }
+    // A busca continua aberta para adicionar vários produtos seguidos.
+    mostrarNaHora(modo.ambiente, produto);
+    return enviar(() => adicionarProduto(p.orcamentoId, modo.ambiente, produto.codigo, 1)).then(
+      (r) => r !== null,
+    );
   }
 
   /** Adiciona sugestões da Indicação da IA. Devolve o texto de erro (ou null se deu certo). */
@@ -252,22 +313,38 @@ export function Revisao(p: Props) {
     if (r) setNovoAmbiente(null);
   }
 
+  /** Abre a conferência só quando tudo o que foi tocado já está salvo. */
+  async function conferir() {
+    setErroGerar(null);
+    const antes = falhas.current;
+    await obterFila().vazia();
+    if (falhas.current !== antes)
+      return setErroGerar("Uma alteração não foi salva. Confira os itens e toque de novo.");
+    setConferindo(true);
+  }
+
   async function gerar() {
+    setConferindo(false);
     setErroGerar(null);
     setGerando(true);
     let r;
     try {
-      r = await gerarOrcamentoCompleto(p.orcamentoId);
+      await obterFila().vazia();
+      r = await gerarOrcamentoCompleto(p.orcamentoId, retratoDosItens(itens));
     } catch {
       r = { ok: false as const, erro: "Perdi a conexão com o servidor. Tente de novo." };
     }
+    if (!r.ok) {
+      await voltarAoSalvo();
+      setGerando(false);
+      return setErroGerar(r.erro);
+    }
     setGerando(false);
-    if (!r.ok) return setErroGerar(r.erro);
     router.push(`/orcamentos/${p.orcamentoId}`);
     router.refresh();
   }
 
-  const podeGerar = bloqueios.length === 0 && !gerando;
+  const podeGerar = bloqueios.length === 0 && !gerando && !salvando;
 
   return (
     <div className="space-y-6 pb-52">
@@ -344,15 +421,6 @@ export function Revisao(p: Props) {
         </div>
       ) : null}
 
-      {erro ? (
-        <p
-          role="alert"
-          className="rounded-lg border-2 border-red-700 bg-red-50 p-4 text-lg text-red-800"
-        >
-          {erro}
-        </p>
-      ) : null}
-
       {aviso ? (
         <p role="status" className="rounded-lg border border-zinc-300 bg-zinc-50 p-4 text-lg">
           {aviso}
@@ -368,6 +436,7 @@ export function Revisao(p: Props) {
                 <ItemCard
                   key={i.id}
                   item={i}
+                  provisorio={i.id.startsWith("provisorio-")}
                   ambientes={nomesAmbientes}
                   onQuantidade={(n) => quantidade(i.id, n)}
                   onTrocar={() => setBusca({ tipo: "trocar", itemId: i.id })}
@@ -493,29 +562,41 @@ export function Revisao(p: Props) {
               >
                 Adicionar produto
               </button>
-              <button type="button" onClick={() => setColarEm(g.nome)} className={botao}>
-                Colar lista
+              <button
+                type="button"
+                aria-expanded={opcoesEm === g.nome}
+                onClick={() => setOpcoesEm((v) => (v === g.nome ? null : g.nome))}
+                className={botao}
+              >
+                Mais opções
               </button>
-              <button type="button" onClick={() => setAvulsoEm(g.nome)} className={botao}>
-                Adicionar item avulso
-              </button>
-              <button type="button" onClick={() => setKitEm(g.nome)} className={botao}>
-                Adicionar kit de fita
-              </button>
-              {g.itens.length > 0 ? (
-                <button
-                  type="button"
-                  onClick={() =>
-                    setDuplicarEm({
-                      origem: g.nome,
-                      nome: sugerirNomeDuplicado(g.nome, nomesAmbientes),
-                    })
-                  }
-                  className={botao}
-                >
-                  Duplicar ambiente
-                </button>
-              ) : null}
+              {opcoesEm !== g.nome ? null : (
+                <>
+                  <button type="button" onClick={() => setColarEm(g.nome)} className={botao}>
+                    Colar lista
+                  </button>
+                  <button type="button" onClick={() => setAvulsoEm(g.nome)} className={botao}>
+                    Adicionar item avulso
+                  </button>
+                  <button type="button" onClick={() => setKitEm(g.nome)} className={botao}>
+                    Adicionar kit de fita
+                  </button>
+                  {g.itens.length > 0 ? (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setDuplicarEm({
+                          origem: g.nome,
+                          nome: sugerirNomeDuplicado(g.nome, nomesAmbientes),
+                        })
+                      }
+                      className={botao}
+                    >
+                      Duplicar ambiente
+                    </button>
+                  ) : null}
+                </>
+              )}
             </div>
           )}
         </section>
@@ -616,6 +697,21 @@ export function Revisao(p: Props) {
               </strong>
             </span>
           </div>
+          {erro ? (
+            <div
+              role="alert"
+              className="flex items-center justify-between gap-3 rounded-lg border-2 border-red-700 bg-red-50 p-3 text-base text-red-800"
+            >
+              <span>{erro}</span>
+              <button
+                type="button"
+                onClick={() => setErro(null)}
+                className="min-h-11 shrink-0 font-semibold underline"
+              >
+                Entendi
+              </button>
+            </div>
+          ) : null}
           {bloqueios.length > 0 ? <p className="text-base text-amber-900">{bloqueios[0]}</p> : null}
           {erroGerar ? (
             <p role="alert" className="text-base text-red-700">
@@ -624,11 +720,15 @@ export function Revisao(p: Props) {
           ) : null}
           <button
             type="button"
-            onClick={() => void gerar()}
+            onClick={() => void conferir()}
             disabled={!podeGerar}
             className="bg-primario text-sobre-primario min-h-14 w-full rounded-lg px-5 text-lg font-semibold disabled:opacity-50"
           >
-            {p.status === "gerado" ? "Gerar nova versão do orçamento" : "Gerar orçamento"}
+            {salvando
+              ? "Salvando..."
+              : p.status === "gerado"
+                ? "Gerar nova versão do orçamento"
+                : "Gerar orçamento"}
           </button>
         </div>
       </div>
@@ -639,6 +739,25 @@ export function Revisao(p: Props) {
           continuo={busca.tipo === "adicionar"}
           onEscolher={escolheuProduto}
           onFechar={() => setBusca(null)}
+          noAmbiente={
+            busca.tipo === "adicionar"
+              ? new Map(
+                  itens
+                    .filter((i) => i.ambiente.toLowerCase() === busca.ambiente.toLowerCase())
+                    .flatMap((i) => (i.codigo ? [[i.codigo, i.quantidade] as const] : [])),
+                )
+              : undefined
+          }
+        />
+      ) : null}
+
+      {conferindo ? (
+        <Conferencia
+          itens={itens}
+          ambientes={nomesAmbientes}
+          totalCentavos={totais.totalCentavos}
+          onVoltar={() => setConferindo(false)}
+          onGerar={() => void gerar()}
         />
       ) : null}
 

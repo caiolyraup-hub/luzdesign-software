@@ -6,7 +6,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 /** Todas as tabelas do schema public, com a coluna usada para paginar de forma estável. */
-export const TABELAS: { nome: string; ordem: string }[] = [
+export const TABELAS: { nome: string; ordem: string; opcional?: boolean }[] = [
   { nome: "usuarios", ordem: "id" },
   { nome: "produtos", ordem: "codigo" },
   { nome: "produto_apelidos", ordem: "id" },
@@ -23,6 +23,8 @@ export const TABELAS: { nome: string; ordem: string }[] = [
   { nome: "orcamento_contador", ordem: "ano" },
   { nome: "orcamentos", ordem: "id" },
   { nome: "orcamento_itens", ordem: "id" },
+  // opcional: o backup feito antes da migration 20261204000100 chegar à produção não a encontra
+  { nome: "orcamento_ajustes", ordem: "id", opcional: true },
   { nome: "orcamento_ambientes", ordem: "id" },
   { nome: "anexos", ordem: "id" },
   { nome: "eventos", ordem: "id" },
@@ -73,6 +75,11 @@ export interface Manifesto {
   };
 }
 
+const tabelaNaoExiste = (e: unknown) =>
+  /does not exist|Could not find the table|PGRST205|42P01/i.test(
+    e instanceof Error ? e.message : String(e),
+  );
+
 export const sha256 = (dados: string | Uint8Array) =>
   createHash("sha256").update(dados).digest("hex");
 export const centavos = (v: unknown) => Math.round(Number(v ?? 0) * 100);
@@ -117,10 +124,13 @@ export async function fazerBackup(opcoes: {
     totais: { orcamentos: 0, orcamentos_por_status: {} },
   };
 
-  for (const { nome, ordem } of TABELAS) {
+  for (const { nome, ordem, opcional } of TABELAS) {
     const todas: Linha[] = [];
     for (let de = 0; ; de += LOTE) {
-      const lote = await fonte.lerTabela(nome, ordem, de, LOTE);
+      const lote = await fonte.lerTabela(nome, ordem, de, LOTE).catch((e: unknown) => {
+        if (opcional && tabelaNaoExiste(e)) return [] as Linha[];
+        throw e;
+      });
       todas.push(...lote);
       if (lote.length < LOTE) break;
     }

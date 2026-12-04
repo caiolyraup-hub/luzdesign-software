@@ -126,6 +126,7 @@ test("gera, vence ontem, avisa, renova atualizando um preço e o PDF novo traz a
   // ---- Gera o orçamento (versão 1).
   await page.goto(`/orcamentos/${id}/revisao`);
   await page.getByRole("button", { name: "Gerar orçamento" }).click();
+  await page.getByRole("button", { name: "Conferi, gerar" }).click();
   await expect(page).toHaveURL(new RegExp(`/orcamentos/${id}$`), { timeout: 90_000 });
   await expect(page.getByText("Gerado", { exact: true })).toBeVisible();
   await expect(page.getByText(/Vencido há/)).toHaveCount(0);

@@ -63,7 +63,7 @@ async function pergunta(page: Page, titulo: string | RegExp, progresso: string) 
 
 /** Responde as perguntas 1 e 2 e deixa o orçamento esperando na 3. */
 async function comecar(page: Page, nome: string, whatsapp: string) {
-  await page.goto("/orcamentos/novo");
+  await page.goto("/orcamentos/novo?completo=1");
   await pergunta(page, "Qual é o nome do cliente?", "1 de 8");
   await page.getByRole("textbox", { name: /nome do cliente/i }).fill(nome);
   await proxima(page).click();

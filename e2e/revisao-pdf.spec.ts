@@ -211,6 +211,7 @@ test("Aline monta à mão, revisa, gera o PDF, vê o status Gerado e baixa o PDF
 
   // Gera o PDF: vai para a tela do orçamento com status Gerado.
   await gerar.click();
+  await page.getByRole("button", { name: "Conferi, gerar" }).click();
   await expect(page).toHaveURL(new RegExp(`/orcamentos/${id}$`), { timeout: 90_000 });
   await expect(page.getByRole("heading", { name: `Orçamento ${orc.data!.numero}` })).toBeVisible();
   await expect(page.getByText("Gerado", { exact: true })).toBeVisible();

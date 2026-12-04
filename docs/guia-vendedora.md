@@ -9,18 +9,21 @@ Abra o endereço do sistema, digite seu e-mail e a senha. No **primeiro acesso**
 ## 2. Criar um orçamento
 
 1. Toque em **Novo orçamento**.
-2. Responda as perguntas, uma por tela: nome do cliente, WhatsApp, tipo de cliente. Se veio por arquiteto, escolha o nome na lista (ou toque em **+ Cadastrar arquiteto**).
-3. Endereço da obra, o que o cliente pediu, quanto quer investir e observações são **opcionais**. Pode pular.
-4. No fim aparece o resumo. Toque em **Selecionar produtos**.
+2. Numa tela só: nome do cliente, WhatsApp, tipo de cliente e prazo. Se for arquiteto, escolha o nome na lista (ou toque em **+ Cadastrar arquiteto**).
+3. Indicação de arquiteto, endereço, pedido do cliente, investimento e observações são **opcionais** e ficam em **Mais detalhes**.
+4. Toque em **Escolher produtos**.
 
 Se precisar sair no meio, tudo fica salvo. Para continuar, abra **Orçamentos** e toque em **Continuar** no rascunho.
 
 ## 3. Colocar os produtos
 
+Se aparecer **"Uma alteração NÃO foi salva"**, a lista volta a mostrar o que está salvo: confira e faça de novo.
+
 Cada orçamento começa com o ambiente **Geral** (pode trocar o nome ou criar outros: Sala, Cozinha...).
 
 - **Pelo código**: toque em **Adicionar produto**, digite o código de 5 dígitos e aperte Enter.
 - **Pela descrição**: digite parte do nome (por exemplo, "fita 22w") e toque no produto.
+- Em **Mais opções** ficam Colar lista, item avulso, kit de fita e duplicar ambiente.
 - **Colar lista**: cole a lista que o arquiteto mandou, uma linha por produto (`2 12345`, `3,5 m 23456`). Se ele mandou a **referência** em vez do código, cole a referência inteira (`2 x DL-7324`): o sistema troca pelo código da loja.
 - **Kit de fita**: informe os metros; o sistema sugere perfil e fonte. Confirme a tensão.
 - **Indicação da IA**: descreva o ambiente e toque em **Pedir indicação**. Ela só **sugere**: nada entra no orçamento até você tocar em **Adicionar**.
@@ -29,11 +32,11 @@ Você não vê marca nem referência dos produtos: é assim mesmo, de propósito
 
 ## 4. Gerar e mandar para o cliente
 
-1. Confira os itens e o total e toque em **Gerar orçamento**.
-2. Baixe o **PDF** (para o cliente: só código e tipo do produto) e a **planilha do estoque** (descrição, fabricante, referência, tamanho e voltagem). A planilha é interna: **não envie ao cliente**.
+1. Toque em **Gerar orçamento**. Aparece a **conferência das quantidades** (total de cada produto): se estiver certo, **Conferi, gerar**; senão, **Corrigir**.
+2. Baixe o **PDF** (para o cliente: código e tipo em poucas palavras, como "Perfil de embutir"; sem medida, potência ou referência) e a **planilha do estoque** (descrição, fabricante, referência, tamanho e voltagem). A planilha é interna: **não envie ao cliente**.
 3. Em cada orçamento enviado aparece o **próximo contato** (data e prazo); em **Para hoje** há a lista dos próximos.
-3. Toque em **Compartilhar no WhatsApp** para mandar.
-4. Depois de mandar, toque em **Marquei como enviado** e confirme a data.
+4. Toque em **Compartilhar no WhatsApp** para mandar.
+5. Depois de mandar, toque em **Marquei como enviado** e confirme a data.
 
 Depois de enviado, os produtos não mudam mais. Para alterar, toque em **Editar e enviar nova versão**.
 
@@ -59,7 +62,8 @@ Na tela **Início** (Para hoje) aparecem:
 
 Na lista de **Orçamentos**:
 
-- Vendeu: **Fechou (vendeu)**, confira o valor final e **Confirmar venda**.
+- Vendeu: **Fechou (vendeu)**, confira o valor final e **Confirmar venda**. Se o valor for diferente do orçado, escolha o motivo; fica registrado.
+- O valor mudou depois de fechado: abra o orçamento e toque em **Corrigir valor da venda**.
 - Não vendeu: **Perdeu**, escolha o motivo (preço, prazo, comprou em outra loja, desistiu ou sem resposta) e confirme.
 
 Errou? Toque em **Reabrir**.

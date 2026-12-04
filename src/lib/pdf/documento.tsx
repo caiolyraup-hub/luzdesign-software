@@ -234,7 +234,7 @@ export function DocumentoOrcamento({ dados, logo }: { dados: DadosPdf; logo: Log
                 {item.codigo ? (
                   <>
                     <Text style={[estilos.colCodigo, estilos.codigoGrande]}>{item.codigo}</Text>
-                    <Text style={estilos.colTipo}>{item.categoria ?? "—"}</Text>
+                    <Text style={estilos.colTipo}>{item.tipoCliente ?? "—"}</Text>
                   </>
                 ) : (
                   <Text style={estilos.colAvulso}>{item.codigoExibicao}</Text>

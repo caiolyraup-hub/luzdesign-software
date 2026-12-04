@@ -7,7 +7,15 @@ import { marcarEnviado, mudarStatus } from "@/app/(app)/orcamentos/acoes-status"
 import type { MotivoPerda, StatusOrcamento } from "@/lib/dominio";
 import { hojeMaceioISO } from "@/lib/formatar";
 import { dataMaceioISO } from "@/lib/orcamento/followup";
+import {
+  exigeObservacao,
+  lerValorBR,
+  textoDiferenca,
+  valoresDiferentes,
+  type MotivoAjuste,
+} from "@/lib/orcamento/ajuste";
 import { acoesDoStatus, LISTA_MOTIVOS, type AcaoStatus } from "@/lib/orcamento/status";
+import { CamposAjuste } from "./CamposAjuste";
 
 interface Props {
   orcamentoId: string;
@@ -53,6 +61,10 @@ export function StatusAcoes({
   const [motivo, setMotivo] = useState<MotivoPerda | null>(null);
   const [data, setData] = useState(() => hojeMaceioISO());
   const [ocupado, setOcupado] = useState(false);
+  const [motivoAjuste, setMotivoAjuste] = useState<MotivoAjuste | null>(null);
+  const [obsAjuste, setObsAjuste] = useState("");
+  const digitado = lerValorBR(valor);
+  const difere = digitado > 0 && valoresDiferentes(digitado, valorTotal);
   const { avisar } = useToast();
 
   const acoes = acoesDoStatus(status).filter((a) => !(semEnviado && a.pede === "data"));
@@ -64,7 +76,7 @@ export function StatusAcoes({
 
   async function confirmar(acao: AcaoStatus) {
     setOcupado(true);
-    const extra: { valorFechado?: number; motivo?: MotivoPerda; dataEnvio?: string } = {};
+    const extra: Parameters<typeof mudarStatus>[2] & object = {};
     if (pedeDataEnvio && (acao.pede === "valor" || acao.pede === "motivo")) {
       if (!data) {
         setOcupado(false);
@@ -73,12 +85,23 @@ export function StatusAcoes({
       extra.dataEnvio = data;
     }
     if (acao.pede === "valor") {
-      const n = Number(valor.replace(/\./g, "").replace(",", "."));
+      const n = lerValorBR(valor);
       if (!(n > 0)) {
         setOcupado(false);
         return avisar("erro", "Informe o valor da venda.");
       }
       extra.valorFechado = n;
+      if (valoresDiferentes(n, valorTotal)) {
+        if (!motivoAjuste) {
+          setOcupado(false);
+          return avisar("erro", "O valor é diferente do orçado: escolha o motivo.");
+        }
+        if (exigeObservacao(motivoAjuste) && !obsAjuste.trim()) {
+          setOcupado(false);
+          return avisar("erro", "Explique em poucas palavras o que mudou.");
+        }
+        extra.ajuste = { motivo: motivoAjuste, observacao: obsAjuste };
+      }
     }
     if (acao.pede === "motivo") {
       if (!motivo) {
@@ -170,6 +193,15 @@ export function StatusAcoes({
               Já vem com o total do orçamento; ajuste se negociou outro valor.
             </span>
           </label>
+          {difere ? (
+            <CamposAjuste
+              diferenca={textoDiferenca(valorTotal, digitado)}
+              motivo={motivoAjuste}
+              onMotivo={setMotivoAjuste}
+              observacao={obsAjuste}
+              onObservacao={setObsAjuste}
+            />
+          ) : null}
           {pedeDataEnvio ? (
             <label className="block space-y-1">
               <span className="text-lg font-medium">Quando você enviou para o cliente?</span>

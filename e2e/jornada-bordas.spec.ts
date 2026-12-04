@@ -116,7 +116,7 @@ async function rascunhoComItens(nome: string, zap: string, quantos: number) {
 test("sair no meio do formulário e voltar pela lista continua de onde parou", async ({ page }) => {
   await entrar(page);
   const nome = `${PREFIXO} meio ${SUFIXO}`;
-  await page.goto("/orcamentos/novo");
+  await page.goto("/orcamentos/novo?completo=1");
   await primeiraPergunta(page, nome);
   // Sai sem terminar.
   await page.goto("/orcamentos");
@@ -134,7 +134,7 @@ test("sem internet ao salvar: a tela avisa, não perde o que foi digitado e func
 }) => {
   await entrar(page);
   const nome = `${PREFIXO} offline ${SUFIXO}`;
-  await page.goto("/orcamentos/novo");
+  await page.goto("/orcamentos/novo?completo=1");
   await primeiraPergunta(page, nome);
 
   const campo = page.getByRole("textbox", { name: /whatsapp/i });
@@ -187,6 +187,7 @@ test("orçamento com 80 itens gera em menos de 10 s e o PDF quebra páginas", as
   await expect(gerar).toBeEnabled();
   const t0 = Date.now();
   await gerar.click();
+  await page.getByRole("button", { name: "Conferi, gerar" }).click();
   await expect(page).toHaveURL(new RegExp(`/orcamentos/${id}$`), { timeout: 60_000 });
   await expect(page.getByRole("heading", { name: "Orçamento (versão 1)" })).toBeVisible();
   const segundos = (Date.now() - t0) / 1000;

@@ -4,7 +4,9 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import type { StatusOrcamento } from "@/lib/dominio";
 import { BadgeStatus } from "@/components/BadgeStatus";
+import type { AjusteView } from "@/components/orcamento/ValorVendido";
 import { StatusAcoes } from "@/components/orcamento/StatusAcoes";
+import { ValorVendido } from "@/components/orcamento/ValorVendido";
 import { CompartilharPdf } from "@/components/orcamento/CompartilharPdf";
 import { EnvioAposAcao } from "@/components/orcamento/RegistrarEnvio";
 import { textoEnvio } from "@/lib/orcamento/envio";
@@ -63,6 +65,13 @@ async function Detalhe({
   const cliente = Array.isArray(orc.clientes) ? orc.clientes[0] : orc.clientes;
   const versoes = ((orc.pdf_versoes ?? []) as VersaoPdf[]).sort((a, b) => b.versao - a.versao);
   const temPdf = Boolean(orc.pdf_caminho);
+
+  // Antes da migration dos ajustes a consulta falha: a tela segue sem o histórico.
+  const { data: ajustes } = await supabase
+    .from("orcamento_ajustes")
+    .select("id, valor_anterior, valor_novo, motivo, observacao, criado_em, usuarios(nome)")
+    .eq("orcamento_id", id)
+    .order("id");
 
   const [{ data: eventos }, { data: cfg }, configFollowup] = await Promise.all([
     supabase
@@ -234,9 +243,12 @@ async function Detalhe({
         <section aria-label="Acompanhamento" className="space-y-3">
           <h2 className="text-xl font-semibold">Acompanhamento</h2>
           {orc.status === "fechado" && orc.valor_fechado ? (
-            <p className="text-lg text-emerald-800">
-              Vendido por {moedaCentavos(Math.round(Number(orc.valor_fechado) * 100))}.
-            </p>
+            <ValorVendido
+              orcamentoId={id}
+              orcado={Number(orc.valor_total)}
+              vendido={Number(orc.valor_fechado)}
+              ajustes={(ajustes ?? []) as unknown as AjusteView[]}
+            />
           ) : null}
           {orc.status === "perdido" && orc.motivo_perda ? (
             <p className="text-lg text-red-800">

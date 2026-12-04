@@ -101,6 +101,7 @@ test("gera, marca como enviado há 6 dias, vê o follow-up de hoje, faz o D+5 e 
   // ---- Gera o orçamento (PDF e planilha).
   await page.goto(`/orcamentos/${id}/revisao`);
   await page.getByRole("button", { name: "Gerar orçamento" }).click();
+  await page.getByRole("button", { name: "Conferi, gerar" }).click();
   await expect(page).toHaveURL(new RegExp(`/orcamentos/${id}$`), { timeout: 90_000 });
   await expect(page.getByText("Gerado", { exact: true })).toBeVisible();
 
@@ -170,6 +171,7 @@ test("gera, marca como enviado há 6 dias, vê o follow-up de hoje, faz o D+5 e 
   expect(o3!.ultimo_envio_em).toBe(o1!.ultimo_envio_em);
 
   await page.getByRole("button", { name: "Gerar nova versão do orçamento" }).click();
+  await page.getByRole("button", { name: "Conferi, gerar" }).click();
   await expect(page).toHaveURL(new RegExp(`/orcamentos/${id}$`), { timeout: 90_000 });
   await expect(page.getByRole("heading", { name: "Orçamento (versão 2)" })).toBeVisible();
   await page.getByRole("button", { name: "Marquei como enviado" }).click();

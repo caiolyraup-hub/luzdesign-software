@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { MapaEstoque } from "../estoque/dados-estoque";
 import { adicionarDiasISO, hojeMaceioISO } from "../formatar";
 import { carregarItensRevisao } from "../orcamento/carregar-itens";
+import { confereComOSalvo, type LinhaConferida } from "../orcamento/conferencia";
 import { ambientesDasRespostas, type ItemRevisao } from "../orcamento/itens";
 import type { Respostas } from "../orcamento/perguntas";
 import { motivosBloqueioGerar, totaisDoOrcamento } from "../orcamento/totais";
@@ -109,6 +110,8 @@ export async function gerarOrcamento(
   deps: DepsGerarOrcamento,
   usuario: { id: string; nome: string },
   orcamentoId: string,
+  /** Itens e quantidades que a vendedora conferiu na tela: se o banco divergir, nada é gerado. */
+  conferido?: LinhaConferida[],
 ): Promise<ResultadoGerarOrcamento> {
   const { sessao } = deps;
   const agora = deps.agora?.() ?? new Date();
@@ -136,6 +139,11 @@ export async function gerarOrcamento(
     return falha("sem_configuracao", "Os dados da loja não estão configurados. Avise a gerência.");
 
   const itensBanco = await carregarItensRevisao(sessao, orcamentoId);
+  if (conferido && !confereComOSalvo(conferido, itensBanco))
+    return falha(
+      "versao",
+      "O que está salvo é diferente do que você conferiu. Confira a lista de novo antes de gerar.",
+    );
   const bloqueios = motivosBloqueioGerar(
     itensBanco.map((i) => ({
       avulso: i.avulso,

@@ -11,6 +11,8 @@ import {
   validarPergunta,
   validarRespostas,
   type Respostas,
+  perguntasPreenchidas,
+  validarFormularioRapido,
 } from "./perguntas";
 
 const p = (id: string) => PERGUNTAS.find((x) => x.id === id)!;
@@ -253,5 +255,39 @@ describe("orçamento antigo (versao 1)", () => {
       { rotulo: "Linha", valor: "Técnica" },
     ]);
     expect(respostasLegadas(completas)).toEqual([]);
+  });
+});
+
+describe("formulário de uma tela", () => {
+  const minimo = {
+    cliente_nome: "Ana",
+    cliente_whatsapp: "(82) 99999-1234",
+    tipo_cliente: "final",
+    prazo: "encomenda",
+  };
+
+  it("só nome, WhatsApp, tipo e prazo bastam", () => {
+    expect(validarFormularioRapido(minimo)).toEqual({ ok: true });
+    expect(perguntasPreenchidas(minimo).map((p) => p.id)).toEqual([
+      "cliente_nome",
+      "cliente_whatsapp",
+      "tipo_cliente",
+      "prazo",
+    ]);
+  });
+
+  it("aponta tudo o que falta de uma vez e grava o opcional preenchido", () => {
+    const r = validarFormularioRapido({ tipo_cliente: "arquiteto" });
+    expect(r.ok).toBe(false);
+    if (!r.ok)
+      expect(Object.keys(r.erros).sort()).toEqual([
+        "arquiteto_indicador",
+        "cliente_nome",
+        "cliente_whatsapp",
+        "prazo",
+      ]);
+    expect(perguntasPreenchidas({ ...minimo, observacoes: "à vista" }).map((p) => p.id)).toContain(
+      "observacoes",
+    );
   });
 });

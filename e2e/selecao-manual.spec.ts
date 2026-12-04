@@ -192,6 +192,7 @@ test("Aline seleciona produtos (busca, código, lista colada), pede a Indicaçã
         100,
     ) / 100;
   await page.getByRole("button", { name: "Gerar orçamento" }).click();
+  await page.getByRole("button", { name: "Conferi, gerar" }).click();
   await expect(page).toHaveURL(new RegExp(`/orcamentos/${id}$`), { timeout: 90_000 });
   await expect(page.getByRole("heading", { name: "Orçamento (versão 1)" })).toBeVisible();
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { buscarProdutosRevisao, produtosMaisUsados } from "@/app/(app)/orcamentos/acoes-revisao";
+import { produtosMaisUsados } from "@/app/(app)/orcamentos/acoes-revisao";
 import type { ProdutoBusca } from "@/lib/estoque/buscar";
 import { moedaSimples } from "@/lib/orcamento/totais";
 
@@ -11,7 +11,9 @@ interface Props {
    * Produto escolhido. No modo `continuo` a folha continua aberta (dá para adicionar vários
    * seguidos); no modo normal ela fecha (trocar produto).
    */
-  onEscolher: (produto: ProdutoBusca) => void;
+  onEscolher: (produto: ProdutoBusca) => Promise<boolean> | void;
+  /** Quanto de cada código já está no ambiente (mostrado em cada resultado). */
+  noAmbiente?: Map<string, number>;
   onFechar: () => void;
   continuo?: boolean;
   /** Só produtos desta categoria (ex.: "FITA LED"), na busca e nos mais usados. */
@@ -25,13 +27,22 @@ const SO_CODIGO = /^\d{4,5}$/;
  * Folha em tela cheia: busca no catálogo por código (5 dígitos acha o produto direto), descrição,
  * categoria, marca ou apelido. Mostra preço e estoque. Tocar adiciona com quantidade 1.
  */
-export function BuscaProduto({ titulo, onEscolher, onFechar, continuo = false, categoria }: Props) {
+export function BuscaProduto({
+  titulo,
+  onEscolher,
+  onFechar,
+  continuo = false,
+  categoria,
+  noAmbiente,
+}: Props) {
   const [texto, setTexto] = useState("");
   const [resultados, setResultados] = useState<ProdutoBusca[] | null>(null);
   const [buscando, setBuscando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [adicionados, setAdicionados] = useState<Map<string, number>>(new Map());
   const [aviso, setAviso] = useState<string | null>(null);
+  const [falhou, setFalhou] = useState<string[]>([]);
+  const [salvando, setSalvando] = useState(0);
   const [maisUsados, setMaisUsados] = useState<ProdutoBusca[]>([]);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const sequencia = useRef(0);
@@ -53,7 +64,13 @@ export function BuscaProduto({ titulo, onEscolher, onFechar, continuo = false, c
   async function buscar(valor: string): Promise<ProdutoBusca[] | null> {
     const minha = ++sequencia.current;
     setBuscando(true);
-    const r = await buscarProdutosRevisao(valor, categoria ?? null);
+    let r: { ok: true; produtos: ProdutoBusca[] } | { ok: false; erro: string };
+    try {
+      const q = new URLSearchParams({ texto: valor, ...(categoria ? { categoria } : {}) });
+      r = await (await fetch(`/api/produtos/busca?${q}`, { cache: "no-store" })).json();
+    } catch {
+      r = { ok: false, erro: "Sem conexão: não foi possível buscar. Tente de novo." };
+    }
     if (minha !== sequencia.current) return null; // chegou uma busca mais nova
     setBuscando(false);
     if (!r.ok) {
@@ -78,10 +95,18 @@ export function BuscaProduto({ titulo, onEscolher, onFechar, continuo = false, c
   }
 
   function escolher(p: ProdutoBusca) {
-    onEscolher(p);
+    const salvo = onEscolher(p);
     if (!continuo) return;
-    setAdicionados((atual) => new Map(atual).set(p.codigo, (atual.get(p.codigo) ?? 0) + 1));
-    setAviso(`Adicionado: ${p.descricao}`);
+    setAviso(null);
+    setFalhou((f) => f.filter((x) => x !== p.descricao));
+    setSalvando((n) => n + 1);
+    // Só diz "Adicionado" depois que o servidor salvou.
+    void Promise.resolve(salvo).then((ok) => {
+      setSalvando((n) => n - 1);
+      if (ok === false) return setFalhou((f) => [...f, p.descricao]);
+      setAdicionados((atual) => new Map(atual).set(p.codigo, (atual.get(p.codigo) ?? 0) + 1));
+      setAviso(`Adicionado: ${p.descricao}`);
+    });
     // Pronto para o próximo código.
     setTexto("");
     setResultados(null);
@@ -120,10 +145,9 @@ export function BuscaProduto({ titulo, onEscolher, onFechar, continuo = false, c
                     .filter(Boolean)
                     .join(" · ")}
                 </span>
-                {adicionados.get(p.codigo) ? (
+                {noAmbiente?.get(p.codigo) ? (
                   <span className="block text-base font-medium text-emerald-800">
-                    ✓ {adicionados.get(p.codigo)} adicionado
-                    {(adicionados.get(p.codigo) ?? 0) > 1 ? "s" : ""}
+                    ✓ no ambiente: {String(noAmbiente.get(p.codigo)).replace(".", ",")} {p.unidade}
                   </span>
                 ) : null}
               </span>
@@ -176,9 +200,15 @@ export function BuscaProduto({ titulo, onEscolher, onFechar, continuo = false, c
           aria-label="Buscar produto"
           className="min-h-14 w-full rounded-lg border border-zinc-300 px-4 text-lg"
         />
+        {salvando > 0 ? <p className="text-base text-zinc-600">Salvando...</p> : null}
         {aviso ? (
           <p role="status" className="text-base font-medium text-emerald-800">
             {aviso}
+          </p>
+        ) : null}
+        {falhou.length > 0 ? (
+          <p role="alert" className="rounded-lg bg-red-50 p-3 text-base font-medium text-red-800">
+            NÃO foi adicionado (toque de novo): {falhou.join("; ")}
           </p>
         ) : null}
       </div>

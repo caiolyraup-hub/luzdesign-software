@@ -2,6 +2,7 @@
 
 import { lerDadosEstoque } from "@/lib/estoque/dados-estoque";
 import { gerarPlanilhaOrcamento } from "@/lib/planilha/orcamento";
+import type { LinhaConferida } from "@/lib/orcamento/conferencia";
 import { gerarOrcamento } from "@/lib/pdf/gerar";
 import { carregarLogo, renderizarPdf } from "@/lib/pdf/renderizar";
 import { obterUsuarioAtual } from "@/lib/sessao";
@@ -16,7 +17,10 @@ export type RespostaGerarOrcamento =
  * estoque (com fabricante e referência). Roda no servidor com a sessão da vendedora (RLS); a service
  * role só lê os dados do estoque dos códigos do próprio orçamento. A rota que chama define maxDuration.
  */
-export async function gerarOrcamentoCompleto(orcamentoId: string): Promise<RespostaGerarOrcamento> {
+export async function gerarOrcamentoCompleto(
+  orcamentoId: string,
+  conferido?: LinhaConferida[],
+): Promise<RespostaGerarOrcamento> {
   const usuario = await obterUsuarioAtual();
   const sessao = await criarClienteServidor();
 
@@ -31,6 +35,7 @@ export async function gerarOrcamentoCompleto(orcamentoId: string): Promise<Respo
       },
       { id: usuario.id, nome: usuario.nome },
       orcamentoId,
+      conferido,
     );
     if (!r.ok) return { ok: false, erro: r.erro, bloqueios: r.bloqueios };
     return { ok: true, versao: r.versao };

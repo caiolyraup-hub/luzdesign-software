@@ -7,6 +7,8 @@ import { CampoQuantidade } from "./CampoQuantidade";
 
 interface Props {
   item: ItemRevisao;
+  /** Acabou de ser adicionado e ainda está sendo salvo. */
+  provisorio?: boolean;
   ambientes: string[];
   onQuantidade: (quantidade: number) => void;
   onTrocar: () => void;
@@ -27,6 +29,7 @@ const ROTULO_ORIGEM: Record<string, string> = {
 
 export function ItemCard({
   item,
+  provisorio = false,
   ambientes,
   onQuantidade,
   onTrocar,
@@ -36,6 +39,7 @@ export function ItemCard({
   onDescricao,
 }: Props) {
   const [mudandoAmbiente, setMudandoAmbiente] = useState(false);
+  const [opcoes, setOpcoes] = useState(false);
   const [novoAmbiente, setNovoAmbiente] = useState("");
   const [preco, setPreco] = useState<string | null>(null);
   const [descricao, setDescricao] = useState<string | null>(null);
@@ -69,7 +73,10 @@ export function ItemCard({
   }
 
   return (
-    <li className="space-y-3 p-4">
+    <li
+      aria-busy={provisorio}
+      className={`space-y-3 p-4 ${provisorio ? "pointer-events-none opacity-60" : ""}`}
+    >
       <div className="space-y-1">
         {!item.avulso ? <p className="codigo text-xl">Cód. {item.codigo}</p> : null}
         {item.avulso ? (
@@ -175,6 +182,24 @@ export function ItemCard({
       </div>
 
       <div className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          aria-expanded={opcoes}
+          onClick={() => {
+            setOpcoes((v) => !v);
+            setMudandoAmbiente(false);
+          }}
+          className={botaoAcao}
+        >
+          Opções
+        </button>
+        <button type="button" onClick={onRemover} className={`${botaoAcao} text-red-700`}>
+          Remover
+        </button>
+        {provisorio ? <span className="self-center text-base">Salvando...</span> : null}
+      </div>
+
+      <div className={opcoes ? "flex flex-wrap gap-2" : "hidden"}>
         <button type="button" onClick={onTrocar} className={botaoAcao}>
           {item.avulso ? "Escolher produto do catálogo" : "Trocar produto"}
         </button>
@@ -189,9 +214,6 @@ export function ItemCard({
         ) : null}
         <button type="button" onClick={() => setMudandoAmbiente((v) => !v)} className={botaoAcao}>
           Mudar ambiente
-        </button>
-        <button type="button" onClick={onRemover} className={`${botaoAcao} text-red-700`}>
-          Remover
         </button>
       </div>
 

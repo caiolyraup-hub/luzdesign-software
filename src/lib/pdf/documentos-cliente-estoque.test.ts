@@ -84,7 +84,8 @@ describe("PDF do cliente", () => {
     const pdf = await renderizarPdf(montarDadosPdf(entrada), null);
     const { text } = await extractText(new Uint8Array(pdf), { mergePages: true });
     const t = text.replace(/\s+/g, " ");
-    for (const c of ["12341", "12342", "12343", "EMBUTIDO", "FITA LED"]) expect(t).toContain(c);
+    for (const c of ["12341", "12342", "12343", "Luminária de embutir", "Fita LED"])
+      expect(t).toContain(c);
     expect(t.toUpperCase()).toContain("TIPO");
     expect(t.toUpperCase()).not.toContain("DESCRIÇÃO");
     for (const proibido of [
