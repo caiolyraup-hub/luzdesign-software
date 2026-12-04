@@ -123,9 +123,9 @@ describe("planilha XLSX do orçamento", () => {
     const cab = linhaCom(ws, 1, "QT");
     expect([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((c) => ws.getCell(cab, c).value)).toEqual([
       "QT",
-      "CÓDIGO",
       "TIPO",
-      "DESCRIÇÃO",
+      "CÓDIGO",
+      "DESCRIÇÃO COMPLETA",
       "FABRICANTE",
       "REFERÊNCIA",
       "MODELO",
@@ -148,11 +148,11 @@ describe("planilha XLSX do orçamento", () => {
       [1, 2, 3, 4, 10, 11].map((c) => ws.getCell(cab + i, c).value),
     );
     expect(linhas).toEqual([
-      [2, "10001", "EMBUTIDO", "PRODUTO 1 6W 2.7K", "Sala", 11.5],
-      [3, "10002", "EMBUTIDO", "PRODUTO 2 6W 2.7K", "Sala", 12.5],
-      [8.5, "10003", "FITA LED", "PRODUTO 3 6W 2.7K", "Cozinha", 20],
-      [2, "10004", "FONTE", "PRODUTO 4 6W 2.7K", "Cozinha", 52.9],
-      [1, "AVULSO", "—", "Pendente 3 globos, vidro fumê", "Cozinha", 890],
+      [2, "EMBUTIDO", "10001", "PRODUTO 1 6W 2.7K", "Sala", 11.5],
+      [3, "EMBUTIDO", "10002", "PRODUTO 2 6W 2.7K", "Sala", 12.5],
+      [8.5, "FITA LED", "10003", "PRODUTO 3 6W 2.7K", "Cozinha", 20],
+      [2, "FONTE", "10004", "PRODUTO 4 6W 2.7K", "Cozinha", 52.9],
+      [1, "—", "AVULSO", "Pendente 3 globos, vidro fumê", "Cozinha", 890],
     ]);
   });
 

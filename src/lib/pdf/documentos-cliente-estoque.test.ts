@@ -75,6 +75,7 @@ const estoque: MapaEstoque = new Map([
       modelo: "MODELO-BOB",
       tamanho: "3 m",
       voltagem: "220V",
+      descricaoOriginal: "TEXTO ORIGINAL DO CADASTRO",
     },
   ],
 ]);
@@ -84,8 +85,7 @@ describe("PDF do cliente", () => {
     const pdf = await renderizarPdf(montarDadosPdf(entrada), null);
     const { text } = await extractText(new Uint8Array(pdf), { mergePages: true });
     const t = text.replace(/\s+/g, " ");
-    for (const c of ["12341", "12342", "12343", "Luminária de embutir", "Fita LED"])
-      expect(t).toContain(c);
+    for (const c of ["EMBUTIDO 12341", "EMBUTIDO 12342", "FITA LED 12343"]) expect(t).toContain(c);
     expect(t.toUpperCase()).toContain("TIPO");
     expect(t.toUpperCase()).not.toContain("DESCRIÇÃO");
     for (const proibido of [
@@ -93,6 +93,7 @@ describe("PDF do cliente", () => {
       "2.7K",
       "FABRICANTE-SECRETO",
       "REF-30865",
+      "TEXTO ORIGINAL",
       "MODELO-BOB",
       "220V",
     ])
@@ -119,6 +120,7 @@ describe("planilha do estoque", () => {
     );
     for (const v of [
       "DESCRICAO SECRETA DO PRODUTO 1",
+      "TEXTO ORIGINAL DO CADASTRO",
       "FABRICANTE-SECRETO",
       "REF-30865/3000",
       "MODELO-BOB",

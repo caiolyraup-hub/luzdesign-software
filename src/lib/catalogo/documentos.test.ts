@@ -84,7 +84,7 @@ describe("documentos do cliente", () => {
     });
     const t = text.replace(/\s+/g, " ");
     expect(t).toContain("10338");
-    expect(t).toContain("Fonte");
+    expect(t).toContain("FONTE 10338");
     expect(t).not.toContain("FONTE 24W");
     expect(acha(t)).toEqual([]);
   });

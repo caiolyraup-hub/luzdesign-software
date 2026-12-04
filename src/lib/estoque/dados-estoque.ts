@@ -10,6 +10,8 @@ export interface DadosEstoque {
   modelo: string;
   tamanho: string;
   voltagem: string;
+  /** O texto completo com que o produto foi cadastrado (sem preço). */
+  descricaoOriginal?: string;
 }
 
 export type MapaEstoque = Map<string, DadosEstoque>;
@@ -56,6 +58,7 @@ export async function lerDadosEstoque(
       modelo: f?.modelo ?? "",
       tamanho: textoTamanho(p.atributos),
       voltagem: extrairVoltagem(f?.descricao_fornecedor, p.descricao as string),
+      descricaoOriginal: f?.descricao_fornecedor ?? "",
     });
   }
   return mapa;

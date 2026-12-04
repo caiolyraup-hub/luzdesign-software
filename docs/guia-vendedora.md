@@ -33,7 +33,7 @@ Você não vê marca nem referência dos produtos: é assim mesmo, de propósito
 ## 4. Gerar e mandar para o cliente
 
 1. Toque em **Gerar orçamento**. Aparece a **conferência das quantidades** (total de cada produto): se estiver certo, **Conferi, gerar**; senão, **Corrigir**.
-2. Baixe o **PDF** (para o cliente: código e tipo em poucas palavras, como "Perfil de embutir"; sem medida, potência ou referência) e a **planilha do estoque** (descrição, fabricante, referência, tamanho e voltagem). A planilha é interna: **não envie ao cliente**.
+2. Baixe o **PDF** (para o cliente: só tipo e código, como "LED 4222") e a **planilha do estoque** (tipo, código, descrição completa, fabricante, referência, tamanho e voltagem). A planilha é interna: **não envie ao cliente**.
 3. Em cada orçamento enviado aparece o **próximo contato** (data e prazo); em **Para hoje** há a lista dos próximos.
 4. Toque em **Compartilhar no WhatsApp** para mandar.
 5. Depois de mandar, toque em **Marquei como enviado** e confirme a data.

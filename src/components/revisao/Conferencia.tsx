@@ -1,6 +1,5 @@
 "use client";
 
-import { tipoParaCliente } from "@/lib/catalogo/tipo-cliente";
 import { totaisPorProduto } from "@/lib/orcamento/conferencia";
 import { agruparPorAmbiente, type ItemRevisao } from "@/lib/orcamento/itens";
 import { textoAvulsoCurto } from "@/lib/pdf/dados";
@@ -53,10 +52,7 @@ export function Conferencia({ itens, ambientes, totalCentavos, onVoltar, onGerar
                   <span className="block text-zinc-600">
                     O cliente vê:{" "}
                     {t.codigo
-                      ? `${t.codigo} · ${tipoParaCliente(
-                          t.descricao,
-                          itens.find((i) => i.codigo === t.codigo)?.categoria,
-                        )}`
+                      ? `${itens.find((i) => i.codigo === t.codigo)?.categoria ?? ""} ${t.codigo}`
                       : textoAvulsoCurto(t.descricao)}
                     {t.ambientes > 1 ? ` · em ${t.ambientes} ambientes` : ""}
                   </span>

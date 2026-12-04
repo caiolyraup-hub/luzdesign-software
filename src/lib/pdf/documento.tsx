@@ -222,8 +222,8 @@ export function DocumentoOrcamento({ dados, logo }: { dados: DadosPdf; logo: Log
               <Text style={estilos.tituloAmbiente}>{ambiente.nome}</Text>
               <View style={estilos.cabecaTabela}>
                 <Text style={estilos.colQtd}>Qtd</Text>
-                <Text style={estilos.colCodigo}>Código</Text>
                 <Text style={estilos.colTipo}>Tipo</Text>
+                <Text style={estilos.colCodigo}>Código</Text>
                 <Text style={estilos.colUnit}>Unit.</Text>
                 <Text style={estilos.colTotal}>Total</Text>
               </View>
@@ -233,8 +233,10 @@ export function DocumentoOrcamento({ dados, logo }: { dados: DadosPdf; logo: Log
                 <Text style={estilos.colQtd}>{quantidadeTexto(item)}</Text>
                 {item.codigo ? (
                   <>
+                    <Text style={[estilos.colTipo, estilos.codigoGrande]}>
+                      {item.categoria ?? "—"}
+                    </Text>
                     <Text style={[estilos.colCodigo, estilos.codigoGrande]}>{item.codigo}</Text>
-                    <Text style={estilos.colTipo}>{item.tipoCliente ?? "—"}</Text>
                   </>
                 ) : (
                   <Text style={estilos.colAvulso}>{item.codigoExibicao}</Text>

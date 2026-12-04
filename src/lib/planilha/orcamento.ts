@@ -18,9 +18,9 @@ export interface LogoPlanilha {
 
 export const COLUNAS = [
   "QT",
-  "CÓDIGO",
   "TIPO",
-  "DESCRIÇÃO",
+  "CÓDIGO",
+  "DESCRIÇÃO COMPLETA",
   "FABRICANTE",
   "REFERÊNCIA",
   "MODELO",
@@ -30,7 +30,7 @@ export const COLUNAS = [
   "UNIT",
   "TOTAL",
 ] as const;
-const LARGURAS = [7, 11, 14, 42, 15, 17, 13, 11, 11, 18, 13, 15];
+const LARGURAS = [7, 14, 11, 46, 15, 17, 13, 11, 11, 18, 13, 15];
 const letra = (n: number) => String.fromCharCode(64 + n);
 const FORMATO_REAIS = '"R$" #,##0.00';
 const COR_CABECALHO = `FF${COR_DESTAQUE.replace("#", "").toUpperCase()}`;
@@ -47,6 +47,15 @@ export function dimensoesPng(dados: Uint8Array): { largura: number; altura: numb
   if (!assinatura.every((b, i) => dados[i] === b)) return null;
   const v = new DataView(dados.buffer, dados.byteOffset, dados.byteLength);
   return { largura: v.getUint32(16), altura: v.getUint32(20) };
+}
+
+/** A descrição do orçamento e, na linha de baixo, o texto completo do cadastro (se disser algo a mais). */
+export function descricaoCompleta(descricao: string, original?: string): string {
+  const o = comoTexto(original).replace(/\s+/g, " ");
+  return o && o.toUpperCase() !== descricao.trim().toUpperCase()
+    ? `${descricao}
+${o}`
+    : descricao;
 }
 
 export async function gerarPlanilhaOrcamento(
@@ -167,9 +176,9 @@ export async function gerarPlanilhaOrcamento(
       const e = item.codigo ? estoque.get(item.codigo) : undefined;
       [
         item.quantidade,
-        item.codigo ?? "AVULSO",
         comoTexto(item.categoria),
-        item.descricao,
+        item.codigo ?? "AVULSO",
+        descricaoCompleta(item.descricao, e?.descricaoOriginal),
         e?.fabricante,
         e?.referencia,
         e?.modelo,
@@ -188,6 +197,7 @@ export async function gerarPlanilhaOrcamento(
       };
       r.getCell(1).alignment = { horizontal: "center", vertical: "top" };
       r.getCell(2).font = { bold: true, size: 11 };
+      r.getCell(3).font = { bold: true, size: 11 };
       for (const col of [cUnit, nCols]) {
         r.getCell(col).numFmt = FORMATO_REAIS;
         r.getCell(col).alignment = { horizontal: "right", vertical: "top" };
