@@ -46,7 +46,7 @@ Itens que **não** são erro e não entram no piloto; ficam aqui para decisão (
 - Para destravar: pausar um projeto da organização (ou subir de plano), criar `luz-design-testes` em sa-east-1 e rodar `pnpm testes:ambiente`; depois a suíte, um teste por vez (`docs/testes.md`).
 - Até lá os testes que precisam de banco (`test:rls`, matriz e e2e) **não rodam**: só `pnpm test` (PGlite em memória), que cobre as migrations, o RLS por SQL, o backup e o piloto. Os e2e novos (`e2e/piloto.spec.ts`, origem `kit` em `e2e/atalhos.spec.ts`, aba Resumo do dia em `e2e/relatos.spec.ts`) aguardam o projeto.
 
-## Banco do estoque criptografado (dia 16, parte C): pendente
+## Banco Firebird da loja: falta ligar
 
-- Em 24/11 a loja ainda não tinha entregado o arquivo do banco do estoque na máquina do Caio, então a Parte C (ligar o catálogo ao banco do estoque: `src/lib/estoque/leitor-banco.ts`, `pnpm estoque:banco`) **não foi iniciada**. O catálogo continua vindo da planilha (`docs/estoque.md`) ou do provisório de 158 produtos.
-- Para retomar: informar o caminho do arquivo, o nome do programa de estoque (se souber) e digitar a senha **só no terminal** (campo escondido) ou no `.env.local`. A cópia aberta do banco fica numa pasta temporária fora do repositório e é apagada no fim; nada de senha em log, git, chat ou Supabase.
+- A infraestrutura está pronta (`pnpm estoque:banco`, passo a passo em `docs/estoque.md`), **testada só com um banco simulado**: nunca conectou a um Firebird de verdade.
+- Falta da loja: versão do Firebird, endereço ou cópia do arquivo, usuário somente leitura e a senha (só no terminal ou no `.env.local`).

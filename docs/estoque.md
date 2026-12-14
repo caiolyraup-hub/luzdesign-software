@@ -56,6 +56,67 @@ A tabela `produtos` não muda. Só muda a **origem**:
 - Integração direta (API ou banco do sistema da loja): escreva um leitor que devolva `ProdutoImportacao[]` e chame `importar()` (`src/lib/estoque/importar.ts`) com `origem` próprio. Prévia, `sync_estoque`, upsert e "desativar ausentes" funcionam igual.
 - Ao importar a planilha real pela primeira vez, compare com o provisório (códigos presentes, preços diferentes, códigos que sumiram) antes de desativar o que veio dos orçamentos. Se a loja usar códigos com zeros à esquerda ou outro formato, é preciso reconciliar os códigos do provisório.
 
+## Banco Firebird da loja
+
+O catálogo pode vir direto do banco Firebird do sistema da loja. O site (Vercel) **não** se conecta a ele: quem lê é o comando `pnpm estoque:banco`, numa máquina que alcança o banco, e a carga passa pelo mesmo importador da planilha.
+
+```
+Firebird da loja ──(somente leitura)──> pnpm estoque:banco ──> Supabase (produtos) ──> site
+```
+
+| Arquivo (`src/lib/estoque/banco/`) | O que faz                                                      |
+| ---------------------------------- | -------------------------------------------------------------- |
+| `config.ts`                        | conexão (`ESTOQUE_BANCO_*`) e mapeamento de colunas            |
+| `firebird.ts`                      | única parte que fala com o Firebird; transação somente leitura |
+| `leitor.ts`                        | converte as linhas para o formato do importador                |
+| `conferencia.ts`                   | preços que mudam muito, categorias e códigos que faltam        |
+| `scripts/estoque-banco.mts`        | o comando                                                      |
+
+### O que pedir à loja
+
+1. O nome do sistema de estoque e a versão do Firebird (2.5, 3, 4 ou 5).
+2. Onde o banco fica: IP do computador na rede da loja, porta (padrão 3050) e o caminho do `.fdb`/`.gdb` naquele computador. Ou uma **cópia** do arquivo.
+3. Um usuário **somente de leitura** (só `SELECT` na tabela de produtos) e a senha. A senha vai só no terminal ou no `.env.local`: nunca no chat, no git ou em relatório.
+
+Não abra a porta 3050 para a internet.
+
+### Ligar
+
+Na rede da loja, preencha `ESTOQUE_BANCO_*` no `.env.local` (modelo em `.env.example`).
+
+Com uma **cópia do arquivo** em vez da rede: instale o servidor Firebird da mesma versão nesta máquina, copie o arquivo para uma pasta temporária fora do repositório (`%TEMP%\luz-estoque`), aponte `ESTOQUE_BANCO_CAMINHO` para a cópia e apague a pasta no fim.
+
+1. `pnpm estoque:banco tabelas`: ache a tabela de produtos.
+2. `pnpm estoque:banco colunas NOME_DA_TABELA --amostra`: veja as colunas. Use `--amostra` só na tabela de produtos (as outras podem ter dados de clientes).
+3. Crie `dados/estoque/mapeamento-banco.json` (fora do git):
+
+```json
+{
+  "tabela": "PRODUTO",
+  "colunas": {
+    "codigo": "CODIGO",
+    "descricao": "DESCRICAO",
+    "preco_unitario": "PRECO_VENDA",
+    "categoria": "GRUPO",
+    "estoque_disponivel": "SALDO"
+  },
+  "categorias": { "ILUMINACAO EMBUTIR": "EMBUTIDO" }
+}
+```
+
+Os nomes acima são só exemplo. Se os dados estiverem em mais de uma tabela, ou for preciso filtrar inativos, troque `"tabela"` por `"consulta": "SELECT ... FROM ... WHERE ..."`. Outros campos aceitos: `marca`, `referencia_fabricante`, `modelo`, `unidade`, `w`, `k`, `comprimento`. **Custo não é lido.**
+
+`categorias` traduz o grupo da loja para a categoria do catálogo, que é o **tipo que o cliente lê no PDF**. Sem a coluna `categoria`, os produtos atuais mantêm a sua, mas os novos entram sem tipo.
+
+4. `pnpm estoque:banco`: **simula** e mostra novos, alterados, ausentes, preços que mudam mais de 20%, trocas de categoria e códigos já orçados que não estão no banco.
+5. `pnpm estoque:banco gravar`: pede `SIM`, faz o backup, grava e faz outro backup. `--desativar-ausentes` inativa o que não veio (nunca apaga); use só quando a consulta traz o catálogo inteiro.
+
+Regras: código sem zeros à esquerda, saldo negativo vira zero, preço com duas casas, e a descrição editada pela gerência continua valendo.
+
+### Depois: atualização automática
+
+Fica para quando a ligação manual estiver conferida. Um agendamento no computador da loja não deve guardar a chave de administrador do Supabase; o caminho é criar no site um endereço protegido por um token próprio, que só recebe a lista de produtos, e agendar o envio.
+
 ## Arquivos
 
 - `src/lib/estoque/`: `lerPlanilha`, `mapeamento` (aplicar, validar, sugerir), `importar`, `repositorio-supabase`, `buscar`, `provisorio`.
@@ -73,4 +134,4 @@ A importação (`src/lib/estoque/importar.ts`, função `separarFornecedor`) gra
 ## Dia 16: documentos só com o código; banco do estoque
 
 - O PDF e a planilha do orçamento mostram só o **código** do produto (Ajustes > "Documento do cliente" liga a descrição de volta). As telas internas e a exportação da gerência continuam com a descrição.
-- Ligar o catálogo ao **banco do estoque criptografado** (`pnpm estoque:banco`) ficou **pendente**: a loja ainda não entregou o arquivo. Veja `docs/pendencias.md`. Quando chegar: copiar o arquivo do banco, rodar `pnpm estoque:banco <arquivo>` (simula), conferir, e só então `--gravar`.
+- A ligação ao banco da loja (Firebird) tem a infraestrutura pronta: veja **Banco Firebird da loja**, abaixo.

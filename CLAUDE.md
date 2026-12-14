@@ -9,7 +9,7 @@ Sistema web em que as vendedoras de uma loja de iluminação em Maceió criam or
 - Status: Rascunho → Gerado → Enviado → Follow-up D+5 → Follow-up D+10 → Fechado | Perdido. Ao marcar Perdido, o motivo é obrigatório: preço, prazo/pronta-entrega, comprou em outra loja, desistiu ou sem resposta.
 - Valor vendido diferente do orçado exige motivo e fica registrado em `orcamento_ajustes` (inclusive correções depois de fechado).
 - Métricas por vendedora: criados, enviados, conversão em quantidade e em valor, valor vendido, valor que deixou de vender (soma dos perdidos, por motivo), valor em aberto, ticket médio e tempo até fechar.
-- Catálogo: vem do controle de estoque da loja (sistema ainda não identificado). A versão 1 importa planilha XLSX/CSV com mapeamento de colunas salvo.
+- Catálogo: vem do controle de estoque da loja (sistema ainda não identificado). A versão 1 importa planilha XLSX/CSV com mapeamento de colunas salvo. O sistema da loja usa Firebird: `pnpm estoque:banco` lê o banco (somente leitura) e usa o mesmo importador (`docs/estoque.md`).
 - Rodapé padrão do orçamento: 10% de desconto à vista, validade de 7 dias, prazo de 30 a 45 dias úteis após o pagamento, sem troca de encomenda, mercadoria frágil.
 
 ## Regra central da IA
